@@ -37,6 +37,14 @@ tr:last-child td { border-bottom:0; }
 .badge.blank { background:#f1f5f9; color:#64748b; }
 .work { white-space:pre-wrap; line-height:1.45; }
 .notice { color:var(--muted); font-size:13px; margin-top:10px; line-height:1.55; }
+.convert-box { margin-top:14px; border:1px solid var(--line); border-radius:14px; background:#f8fafc; padding:12px; }
+.convert-head { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.convert-head strong { color:#1e293b; }
+.convert-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.convert-tools label { margin:0; display:flex; align-items:center; gap:6px; font-size:13px; }
+.convert-tools input[type=checkbox] { width:auto; height:auto; }
+#mappingArea { width:100%; min-height:92px; margin-top:10px; border:1px solid #cbd5e1; border-radius:11px; padding:10px 12px; font-size:13px; line-height:1.5; resize:vertical; display:none; }
+.mini-btn { width:auto; height:34px; padding:0 12px; border-radius:9px; font-size:12px; }
 @media (max-width:940px) { .controls{grid-template-columns:1fr 1fr;} .summary{grid-template-columns:1fr 1fr;} .btns{grid-template-columns:1fr;} }
 @media print { body{background:white;} .hero,.controls,.btns,.notice,input{display:none!important;} .panel{box-shadow:none;border:0;padding:0;} .wrap{max-width:none;padding:0;} th{position:static;} .table-wrap{max-height:none; overflow:visible;} }
 </style>
@@ -77,6 +85,19 @@ tr:last-child td { border-bottom:0; }
       <button onclick="renderList()">조회하기</button>
       <button class="secondary" onclick="copyTable()">복사용 표 복사</button>
       <button class="light" onclick="window.print()">인쇄 / PDF 저장</button>
+    </div>
+
+    <div class="convert-box">
+      <div class="convert-head">
+        <strong>근무내용 변환 보기</strong>
+        <div class="convert-tools">
+          <label><input id="convertToggle" type="checkbox" onchange="renderList()"> 병원명으로 변환</label>
+          <button class="light mini-btn" type="button" onclick="toggleMappingArea()">변환표 열기/닫기</button>
+          <button class="secondary mini-btn" type="button" onclick="applyMappingText()">변환표 적용</button>
+        </div>
+      </div>
+      <textarea id="mappingArea" spellcheck="false"></textarea>
+      <div class="notice" style="margin-top:8px;">예: 지축(관리) → 지축바로척365의원. 변환표는 <b>약칭=정식명</b> 형식으로 수정 후 적용할 수 있습니다.</div>
     </div>
     <div class="notice" id="status">기본 내장 데이터로 불러왔습니다. 새 엑셀 파일을 넣으면 해당 파일 기준으로 다시 조회됩니다. 공백 날짜는 휴무로 산정됩니다.</div>
 
@@ -214,6 +235,167 @@ function classify(work) {
   if (offRegex.test(work)) return ['휴무/연차','off'];
   return ['근무',''];
 }
+
+let workNameMap = {
+  // 병원 관리 현황표 기준 치환표
+  '광명마디':'광명마디튼튼마취통증의학과',
+  '상암':'(상암)연세DMC재활의학과',
+  'DMC':'(상암)연세DMC재활의학과',
+  '용인보정':'(용인)보정탑정형외과',
+  '보정':'(용인)보정탑정형외과',
+  '용인':'(용인)보정탑정형외과',
+  '역곡':'부천역곡탑정형외과의원',
+  '부천역곡':'부천역곡탑정형외과의원',
+  '약수':'약수바른정형외과의원',
+  '동탄대방':'동탄대방튼튼재활의학과의원',
+  '대방':'동탄대방튼튼재활의학과의원',
+  '연세탑튼튼':'(용인)연세탑튼튼의원',
+  '기흥':'기흥마디튼튼의원',
+  '성신':'(성신)삼성본정형외과의원',
+  '광명척척':'광명척척365정형외과의원',
+  '청주':'(청주)서울든든한통증의학과',
+
+  '419':'(419)연세더바른통증의학과',
+  '태평':'(태평)연세정석정형외과',
+  '구로':'구로바른재활의학과의원',
+  '남구로':'구로바른재활의학과의원',
+  '중계':'중계마디튼튼의원',
+  '평택탑':'평택탑마취통증의학과',
+  '평택':'평택탑마취통증의학과',
+  '신대방':'(신대방)더조은마취통증의학과의원',
+  '답십리':'답십리마디튼튼의원',
+  '야탑':'(야탑) 본척척재활의학과',
+  '강서삼성':'강서삼성정형외과',
+
+  '가양':'가양삼성정형외과',
+  '광진':'광진본튼튼',
+  '문래':'문래본튼튼의원',
+  '주안':'주안더굿정형외과의원',
+  '검단':'검단바른정형외과',
+  '건대':'(건대)서울스타본정형외과',
+
+  '봉천':'(봉천)관악탑마취통증의학과의원',
+  '관악탑':'(봉천)관악탑마취통증의학과의원',
+  '대화':'(일산)대화튼튼정형외과',
+  '일산':'(일산)대화튼튼정형외과',
+  '만수':'(인천)만수더굿마취통증의학과의원',
+  '은평':'(은평)바로척통증의학과',
+  '양재':'양재마디튼튼의원',
+  '덕계':'(덕계)연세원탑정형외과의원',
+
+  '수락산':'(수락산)참바른마취통증의학과',
+  '구리':'구리원탑정형외과의원',
+  '동오':'동오튼튼정형외과의원',
+  '광주':'(광주)상무더튼튼의원',
+  '상무':'(광주)상무더튼튼의원',
+  '목포':'(목포)하당탑튼튼의원',
+  '하당':'(목포)하당탑튼튼의원',
+  '시청역':'시청역퍼펙트정형외과의원',
+  '송내':'송내탑정형외과의원',
+  '잠실':'잠실퍼스트정형외과의원',
+  '서정':'서정탑통증의학과의원',
+
+  '화명':'(부산)화명마디튼튼재활의학과의원',
+  '부산화명':'(부산)화명마디튼튼재활의학과의원',
+  '울산하이탑':'(울산)하이탑마취통증의학과의원',
+  '하이탑':'(울산)하이탑마취통증의학과의원',
+  '울산방어진':'(울산)방어진아산탑마취통증의학과',
+  '방어진':'(울산)방어진아산탑마취통증의학과',
+  '충남아산':'(충남아산) 연세온마취통증의학과',
+  '아산':'(충남아산) 연세온마취통증의학과',
+  '동래':'(부산) 동래바른신경외과의원',
+  '대연':'(부산)대연88마취통증의학과',
+  '개금':'(부산)개금마취통증의학과의원',
+
+  '선부':'선부365정형외과의원',
+  '평택송탄':'(평택)기댐마취통증의학과',
+  '기댐':'(평택)기댐마취통증의학과',
+  '지축':'지축바로척365의원',
+  '파주교하':'(파주교하)바른마디튼튼의원',
+  '파주':'(파주교하)바른마디튼튼의원',
+  '교하':'(파주교하)바른마디튼튼의원',
+  '여의도':'여의도바른마취통증의학과의원',
+  '화정':'화정바로365정형외과의원',
+  '사천':'(사천)삼성바른정형외과의원',
+
+  '개포':'연세개포재활의학과의원',
+  '우장산':'우장산본앤마디정형외과의원',
+  '동탄':'(동탄)신통방통의원',
+  '민락':'(민락)서울거탑정형외과의원',
+  '고덕':'고덕삼성본재활의학과의원',
+
+  '쌍문':'(쌍문)성모튼튼의원',
+  '삼양':'(삼양)성모원탑365신경외과의원',
+  '의왕':'(의왕)인덕원탑정형외과의원',
+  '인덕원':'(의왕)인덕원탑정형외과의원',
+  '안양':'안양365바른정형외과의원',
+
+  '계산':'(계산)계양연세365정형외과의원',
+  '계양':'(계산)계양연세365정형외과의원',
+  '오창':'(오창)고려바른정형외과의원',
+
+  // 일정표에 자주 쓰이는 기타 약칭
+  '동탄센터':'동탄대방튼튼재활의학과의원',
+  '행신':'행신',
+  '용인보정':'(용인)보정탑정형외과'
+}
+
+function initMappingArea() {
+  const area = document.getElementById('mappingArea');
+  if (!area) return;
+  area.value = Object.entries(workNameMap).map(([k,v]) => `${k}=${v}`).join('\n');
+}
+function toggleMappingArea() {
+  const area = document.getElementById('mappingArea');
+  if (!area) return;
+  area.style.display = area.style.display === 'block' ? 'none' : 'block';
+}
+function applyMappingText() {
+  const area = document.getElementById('mappingArea');
+  if (!area) return;
+  const next = {};
+  area.value.split(/\r?\n/).forEach(line => {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) return;
+    const idx = t.indexOf('=');
+    if (idx < 1) return;
+    const k = t.slice(0, idx).trim();
+    const v = t.slice(idx + 1).trim();
+    if (k && v) next[k] = v;
+  });
+  workNameMap = next;
+  document.getElementById('status').textContent = `근무내용 변환표를 적용했습니다. 등록 항목: ${Object.keys(workNameMap).length.toLocaleString()}개`;
+  renderList();
+}
+function cleanWorkToken(token) {
+  return String(token || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\d+$/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+}
+function convertWorkText(work) {
+  if (!work) return '';
+  if (offRegex.test(work)) return work;
+  const keys = Object.keys(workNameMap).sort((a,b)=>b.length-a.length);
+  const pieces = String(work).split(/\s*(?:\/|,|、|→|\n)\s*/).filter(Boolean);
+  const converted = [];
+  pieces.forEach(part => {
+    const cleaned = cleanWorkToken(part);
+    if (!cleaned) return;
+    const hit = keys.find(k => cleaned.includes(k) || part.includes(k));
+    if (hit) {
+      const name = workNameMap[hit];
+      if (!converted.includes(name)) converted.push(name);
+    }
+  });
+  return converted.length ? converted.join(' / ') : work;
+}
+function displayWork(work) {
+  const on = document.getElementById('convertToggle')?.checked;
+  return on ? convertWorkText(work) : work;
+}
 function renderList() {
   const y=Number(document.getElementById('yearSelect').value), m=Number(document.getElementById('monthSelect').value), worker=document.getElementById('workerSelect').value;
   const range = selectedRangeMonths();
@@ -235,7 +417,8 @@ function renderList() {
       const [label, cls] = classify(rec.work);
       totalDays++;
       if(cls==='off') offCnt++; else workCnt++;
-      rows += `<tr><td class="day ${weekend?'weekend':''}">${ds}</td><td class="${weekend?'weekend':''}">${wd}</td><td>${escapeHtml(worker)}</td><td class="work">${rec.work ? escapeHtml(rec.work) : '<span style="color:#94a3b8;">휴무(공백)</span>'}</td><td><span class="badge ${cls}">${label}</span></td></tr>`;
+      const shownWork = rec.work ? displayWork(rec.work) : '';
+      rows += `<tr><td class="day ${weekend?'weekend':''}">${ds}</td><td class="${weekend?'weekend':''}">${wd}</td><td>${escapeHtml(worker)}</td><td class="work">${shownWork ? escapeHtml(shownWork) : '<span style="color:#94a3b8;">휴무(공백)</span>'}</td><td><span class="badge ${cls}">${label}</span></td></tr>`;
     }
   });
   body.innerHTML = rows;
@@ -255,7 +438,8 @@ document.getElementById('fileInput').addEventListener('change', async e => {
   const wb=XLSX.read(buf, {type:'array', cellDates:true});
   scheduleData=parseWorkbook(wb);
   document.getElementById('status').textContent=`${file.name} 파일 기준으로 데이터를 다시 불러왔습니다. 추출 건수: ${scheduleData.length.toLocaleString()}건`;
-  refreshSelectors(); renderList();
+  initMappingArea();
+refreshSelectors(); renderList();
 });
 refreshSelectors(); renderList();
 </script>
